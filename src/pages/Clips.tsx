@@ -1,13 +1,20 @@
 import { useState } from 'react'
 import { extractAudio, findClips, fmt, MAX_MINUTES, renderClip, videoDuration, type Clip } from '../lib/clips'
 import { download } from '../lib/download'
-import { remember } from '../lib/memory'
+import { remember, getProfile, LANGS } from '../lib/memory'
+import StylePicker from './StylePicker'
+import { DEFAULT_LOOK, type ClipLook } from '../lib/captionStyles'
+
+const LOOK = 'clipmaker.look'
 
 export default function Clips() {
   const [file, setFile] = useState<File | null>(null)
   const [count, setCount] = useState(5)
   const [len, setLen] = useState('30-60')
   const [topic, setTopic] = useState('')
+  const [lang, setLang] = useState(getProfile().idioma || 'español latino')
+  const [look, setLookState] = useState<ClipLook>({ ...DEFAULT_LOOK, ...JSON.parse(localStorage.getItem(LOOK) ?? '{}') })
+  const setLook = (l: ClipLook) => { setLookState(l); localStorage.setItem(LOOK, JSON.stringify(l)) }
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [clips, setClips] = useState<Clip[]>([])
@@ -22,7 +29,7 @@ export default function Clips() {
       if (dur > MAX_MINUTES * 60) throw new Error(`El video dura más de ${MAX_MINUTES} minutos. Córtalo en partes.`)
       const [minSec, maxSec] = len.split('-').map(Number)
       const audio = () => extractAudio(file, (p) => setStatus(`Sacando el audio… ${Math.round(p * 100)}%`))
-      setClips(await findClips(file, audio, { count, minSec, maxSec, topic }, setStatus))
+      setClips(await findClips(file, audio, { count, minSec, maxSec, topic, lang }, setStatus))
       setStatus('')
     } catch (e) {
       setError((e as Error).message); setStatus('')
@@ -33,7 +40,7 @@ export default function Clips() {
     if (!file) return
     setRendering((r) => ({ ...r, [i]: 0 }))
     try {
-      const blob = await renderClip(file, clips[i], (p) => setRendering((r) => ({ ...r, [i]: p })))
+      const blob = await renderClip(file, clips[i], look, (p) => setRendering((r) => ({ ...r, [i]: p })))
       download(blob, clips[i].title)
       remember(clips[i].title)
     } catch (e) { setError((e as Error).message) }
@@ -50,9 +57,11 @@ export default function Clips() {
           <label>Cuántos clips<select value={count} onChange={(e) => setCount(+e.target.value)}>{[3, 5, 8, 10].map((n) => <option key={n}>{n}</option>)}</select></label>
           <label>Duración<select value={len} onChange={(e) => setLen(e.target.value)}><option value="15-30">15 a 30 s</option><option value="30-60">30 a 60 s</option><option value="60-90">60 a 90 s</option></select></label>
         </div>
+        <label>Idioma de títulos y textos<select value={lang} onChange={(e) => setLang(e.target.value)}>{LANGS.map((l) => <option key={l}>{l}</option>)}</select></label>
         <label>Tema de tu página (opcional)<input value={topic} placeholder="Ej: motivación, chismes, fútbol, recetas" onChange={(e) => setTopic(e.target.value)} /></label>
         <button className="btn" disabled={!file || busy} onClick={analizar}>{busy ? 'Trabajando…' : 'Buscar los mejores momentos'}</button>
       </div>
+      <StylePicker look={look} onChange={setLook} />
       {status && <p className="notice">{status}</p>}
       {error && <p className="notice">⚠️ {error}</p>}
       <div className="grid3">

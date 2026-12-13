@@ -8,8 +8,8 @@ import { profileContext } from './memory'
  * Gemini (clave del usuario) → Groq (clave opcional) → Pollinations (sin clave).
  * Las respuestas se guardan: el mismo pedido no gasta otra llamada.
  */
-export async function textJson<T>(prompt: string, schema: object, opts: { cache?: boolean } = {}): Promise<T> {
-  const full = `${profileContext()}${prompt}`
+export async function textJson<T>(prompt: string, schema: object, opts: { cache?: boolean; lang?: string } = {}): Promise<T> {
+  const full = `${profileContext(opts.lang)}${prompt}`
   const run = async () => {
     const errors: string[] = []
     if (getGeminiKey()) {
@@ -32,7 +32,7 @@ async function openaiJson<T>(url: string, model: string, prompt: string, schema:
       model,
       response_format: { type: 'json_object' },
       messages: [
-        { role: 'system', content: `Responde SOLO con JSON válido que cumpla este esquema: ${JSON.stringify(schema)}` },
+        { role: 'system', content: `Responde SOLO con JSON válido que cumpla este esquema: ${JSON.stringify(schema)}. Respeta el idioma que pide el usuario.` },
         { role: 'user', content: prompt },
       ],
     }),

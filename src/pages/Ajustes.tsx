@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import * as S from '../lib/settings'
-import { getProfile, setProfile, type PageProfile } from '../lib/memory'
+import { getProfile, setProfile, LANGS, type PageProfile } from '../lib/memory'
 
 const KEYS = [
   { id: 'gemini', label: 'Gemini (obligatoria)', get: S.getGeminiKey, set: S.setGeminiKey, url: 'https://aistudio.google.com/apikey', help: 'Analiza videos, escribe guiones y pone la voz.' },
@@ -26,6 +26,7 @@ export default function Ajustes() {
       {field('publico', 'Para quién', 'Ej: mamás de 25 a 45 años')}
       {field('tono', 'Tono', 'Ej: emotivo, gracioso, dramático')}
       {field('pais', 'País de tu público', 'Colombia')}
+      <label>Idioma de tu contenido<select value={perfil.idioma} onChange={(e) => { setPerfil({ ...perfil, idioma: e.target.value }); setSaved(false) }}>{LANGS.map((l) => <option key={l}>{l}</option>)}</select></label>
       <h2>🔑 Tus claves gratis</h2>
       <p className="muted">Se guardan solo en este navegador. Mientras más pongas, menos se detiene la app por límites.</p>
       {KEYS.map((k) => (

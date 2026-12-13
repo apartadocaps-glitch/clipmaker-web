@@ -4,6 +4,7 @@ import { groqTranscribe, textJson } from './ai'
 import { cached, fileId, hash } from './cache'
 import { profileContext } from './memory'
 import { getGeminiKey, getGroqKey } from './settings'
+import { drawCaption, styleById, type ClipLook } from './captionStyles'
 
 export type Caption = { start: number; end: number; text: string }
 export type Clip = { title: string; hook: string; reason: string; score: number; start: number; end: number; captions: Caption[]; description: string; hashtags: string[] }
@@ -64,7 +65,7 @@ const SCHEMA = {
   required: ['clips'],
 }
 
-type Opts = { count: number; minSec: number; maxSec: number; topic: string }
+type Opts = { count: number; minSec: number; maxSec: number; topic: string; lang: string }
 
 function rules(o: Opts) {
   return `Eres el mejor editor de Reels/Shorts virales de Latinoamérica. Elige los ${o.count} mejores momentos para clips verticales de Facebook y YouTube.
@@ -75,12 +76,13 @@ Qué hace que un clip funcione (aplícalo):
 - Prefiere historias personales, opiniones fuertes, humor, consejos accionables y momentos emotivos.
 - Duración entre ${o.minSec} y ${o.maxSec} segundos.
 Para cada clip: title (máx. 60 caracteres, llamativo), hook (3 a 6 palabras para mostrar en pantalla), reason (por qué funcionará), score (1 a 100), start y end (segundos del audio completo), description (texto para publicar, 2 frases con llamado a comentar), hashtags (5 a 8, sin #).
+title, hook, reason, description y hashtags SIEMPRE en ${o.lang}. Los subtítulos (captions) van en el idioma en que se habla en el video.
 Ordena de mayor a menor score.`
 }
 
 /** Encuentra los mejores momentos. Usa la memoria: el mismo video y opciones no se analizan dos veces. */
 export async function findClips(file: File, audio: () => Promise<Blob>, o: Opts, onStatus: (s: string) => void): Promise<Clip[]> {
-  const key = `clips:${await hash(fileId(file), o, profileContext())}`
+  const key = `clips:${await hash(fileId(file), o, profileContext(o.lang))}`
   return cached(key, async () => {
     let clips: Clip[] | null = null
     let err = ''
@@ -88,7 +90,7 @@ export async function findClips(file: File, audio: () => Promise<Blob>, o: Opts,
     if (getGeminiKey()) {
       onStatus('Gemini está escuchando el video y eligiendo los mejores momentos…')
       try {
-        const prompt = `${profileContext()}${rules(o)}
+        const prompt = `${profileContext(o.lang)}${rules(o)}
 - captions: subtítulos fieles a lo dicho, trozos de 2 a 5 palabras, start y end en segundos del audio completo. No inventes palabras.`
         clips = (await geminiJson<{ clips: Clip[] }>([{ text: prompt }, { inlineData: { mimeType: 'audio/ogg', data: await blobToBase64(a) } }], SCHEMA)).clips
       } catch (e) { err = (e as Error).message }
@@ -102,7 +104,7 @@ export async function findClips(file: File, audio: () => Promise<Blob>, o: Opts,
       const noCaps = { ...SCHEMA, properties: { clips: { type: 'array', items: { ...SCHEMA.properties.clips.items, required: SCHEMA.properties.clips.items.required.filter((r) => r !== 'captions') } } } }
       const r = await textJson<{ clips: Clip[] }>(`${rules(o)}
 Transcripción con segundos:
-${lines.join('\n')}`, noCaps)
+${lines.join('\n')}`, noCaps, { lang: o.lang })
       clips = r.clips.map((c) => ({ ...c, captions: wordsToCaptions(words.filter((w) => w.start >= c.start && w.end <= c.end + 0.3)) }))
     }
     if (!clips) throw new Error(err || 'Pon tu clave gratis de Gemini (o de Groq) en Ajustes para analizar videos.')
@@ -174,13 +176,13 @@ const W = 1080
 const H = 1920
 
 /** Corta el clip, lo pone vertical 9:16 con subtítulos y devuelve un MP4. */
-export async function renderClip(file: File, clip: Clip, onProgress: (p: number) => void): Promise<Blob> {
+export async function renderClip(file: File, clip: Clip, look: ClipLook, onProgress: (p: number) => void): Promise<Blob> {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() })
   const canvas = new OffscreenCanvas(W, H)
   const ctx = canvas.getContext('2d')!
   onProgress(0)
-  const track = await faceTrack(file, clip.start, clip.end)
+  const track = look.layout === 'cara' ? await faceTrack(file, clip.start, clip.end) : []
 
   const conv = await Conversion.init({
     input,
@@ -194,7 +196,7 @@ export async function renderClip(file: File, clip: Clip, onProgress: (p: number)
         // El tiempo puede venir relativo al inicio del clip o al video completo.
         let t = sample.timestamp
         if (t < clip.start - 1) t += clip.start
-        drawFrame(ctx, sample, clip, t, faceXAt(track, t))
+        drawFrame(ctx, sample, clip, t, faceXAt(track, t), look)
         return canvas
       },
     },
@@ -205,68 +207,49 @@ export async function renderClip(file: File, clip: Clip, onProgress: (p: number)
   return new Blob([output.target.buffer!], { type: 'video/mp4' })
 }
 
-function drawFrame(ctx: OffscreenCanvasRenderingContext2D, sample: VideoSample, clip: Clip, t: number, fx: number) {
+function drawFrame(ctx: OffscreenCanvasRenderingContext2D, sample: VideoSample, clip: Clip, t: number, fx: number, look: ClipLook) {
   const sw = sample.displayWidth
   const sh = sample.displayHeight
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, W, H)
-  if (sw / sh > W / H) {
-    // Video horizontal: recorte vertical centrado en la cara de quien habla.
-    const cropW = sh * (W / H)
-    const left = Math.min(sw - cropW, Math.max(0, fx * sw - cropW / 2))
-    sample.draw(ctx, left, 0, cropW, sh, 0, 0, W, H)
+  if (look.layout === 'cara' || sw / sh <= W / H) {
+    // Pantalla completa: recorte vertical centrado en la cara de quien habla.
+    if (sw / sh > W / H) {
+      const cropW = sh * (W / H)
+      const left = Math.min(sw - cropW, Math.max(0, fx * sw - cropW / 2))
+      sample.draw(ctx, left, 0, cropW, sh, 0, 0, W, H)
+    } else sample.drawWithFit(ctx, { fit: 'cover' })
   } else {
-    sample.drawWithFit(ctx, { fit: 'cover' })
+    // Fondo borroso con el mismo video + video completo encima.
+    ctx.filter = 'blur(40px) brightness(.55)'
+    const cropW = sh * (W / H)
+    sample.draw(ctx, (sw - cropW) / 2, 0, cropW, sh, -60, -60, W + 120, H + 120)
+    ctx.filter = 'none'
+    const vh = (W * sh) / sw
+    sample.draw(ctx, 0, (H - vh) / 2 + (look.layout === 'titulo' ? -H * 0.04 : 0), W, vh)
+    if (look.layout === 'titulo') drawText(ctx, clip.title.toUpperCase(), H * 0.17, 72, '#ffffff', null)
   }
-
-  // Gancho arriba los primeros 3 segundos.
-  if (t - clip.start < 3 && clip.hook) {
+  if (look.hook && t - clip.start < 3 && clip.hook && look.layout !== 'titulo') {
     drawText(ctx, clip.hook.toUpperCase(), H * 0.12, 78, '#ffffff', '#ff3d6e')
   }
   const cap = clip.captions.find((c) => t >= c.start && t < c.end)
-  if (cap) karaoke(ctx, cap, t)
-  // Barra de progreso: ayuda a que vean el video completo.
-  const p = Math.min(1, Math.max(0, (t - clip.start) / (clip.end - clip.start)))
-  ctx.fillStyle = 'rgba(255,255,255,.25)'
-  ctx.fillRect(0, H - 14, W, 14)
-  ctx.fillStyle = '#ff3d6e'
-  ctx.fillRect(0, H - 14, W * p, 14)
-}
-
-/** Subtítulo estilo Reels: palabra actual resaltada en amarillo, un poco más grande. */
-function karaoke(ctx: OffscreenCanvasRenderingContext2D, cap: Caption, t: number) {
-  const words = cap.text.toUpperCase().split(/\s+/).filter(Boolean)
-  const active = Math.min(words.length - 1, Math.floor(((t - cap.start) / Math.max(0.01, cap.end - cap.start)) * words.length))
-  const size = 88
-  ctx.font = `900 ${size}px "Arial Black", Impact, system-ui, sans-serif`
-  ctx.textBaseline = 'middle'
-  ctx.textAlign = 'left'
-  // Partir en líneas que quepan.
-  const lines: number[][] = [[]]
-  let width = 0
-  const sp = ctx.measureText(' ').width
-  words.forEach((w, i) => {
-    const ww = ctx.measureText(w).width
-    if (width + ww > W * 0.86 && lines[lines.length - 1].length) { lines.push([]); width = 0 }
-    lines[lines.length - 1].push(i)
-    width += ww + sp
-  })
-  const y0 = H * 0.68 - ((lines.length - 1) * size * 1.15) / 2
-  lines.forEach((ids, li) => {
-    const total = ids.reduce((a, i) => a + ctx.measureText(words[i]).width, 0) + sp * (ids.length - 1)
-    let x = (W - total) / 2
-    const y = y0 + li * size * 1.15
-    for (const i of ids) {
-      const ww = ctx.measureText(words[i]).width
-      ctx.lineWidth = size * 0.2
-      ctx.lineJoin = 'round'
-      ctx.strokeStyle = '#000'
-      ctx.strokeText(words[i], x, y)
-      ctx.fillStyle = i === active ? '#ffe14d' : '#ffffff'
-      ctx.fillText(words[i], x, y)
-      x += ww + sp
-    }
-  })
+  if (cap) {
+    const style = styleById(look.caption)
+    // Partir la frase en grupos del tamaño que pide la plantilla.
+    const all = cap.text.split(/\s+/).filter(Boolean)
+    const per = Math.max(1, Math.min(all.length, style.words === 1 ? all.length : style.words))
+    const p = (t - cap.start) / Math.max(0.01, cap.end - cap.start)
+    const g = Math.min(Math.ceil(all.length / per) - 1, Math.floor(p * Math.ceil(all.length / per)))
+    const groupP = p * Math.ceil(all.length / per) - g
+    drawCaption(ctx, W, H, all.slice(g * per, g * per + per).join(' '), style.words === 1 ? p : groupP, style, look.layout === 'titulo' ? 0.8 : look.pos)
+  }
+  if (look.bar) {
+    const p = Math.min(1, Math.max(0, (t - clip.start) / (clip.end - clip.start)))
+    ctx.fillStyle = 'rgba(255,255,255,.25)'
+    ctx.fillRect(0, H - 14, W, 14)
+    ctx.fillStyle = '#ff3d6e'
+    ctx.fillRect(0, H - 14, W * p, 14)
+  }
 }
 
 function drawText(ctx: OffscreenCanvasRenderingContext2D, text: string, y: number, size: number, color: string, box: string | null) {

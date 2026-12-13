@@ -29,7 +29,7 @@ export async function writeStory(t: Template, idea: string, seconds: number, cha
   const prompt = `Escribe el guion de un video ${seconds > 90 ? 'largo' : 'corto vertical'} para Facebook y YouTube.
 Tipo: ${t.name} (${t.guide}).
 Idea del usuario: ${idea || 'inventa una idea original y muy enganchadora'}.
-Idioma de la narración: ${lang}.
+IDIOMA: escribe title, description, hashtags y TODA la narración en ${lang}. Solo image_prompt va en inglés.
 ${chapter ? `Es el CAPÍTULO ${chapter.n} de una novela. Resumen de lo anterior: ${chapter.previous}. Continúa la historia y termina con suspenso para el siguiente capítulo.` : ''}
 Reglas:
 - Exactamente ${scenes} escenas y unas ${words} palabras de narración en total.
@@ -38,7 +38,7 @@ Reglas:
 - Mantén los mismos personajes y su aspecto en todas las escenas.
 - image_prompt: en INGLÉS, describe la imagen de la escena (personajes con su aspecto fijo, acción, lugar), sin texto en la imagen, y añade el estilo: ${t.style}.
 - title: título viral; description: 2 frases para la publicación; hashtags: 5 a 8 sin el símbolo #.`
-  return textJson<Story>(prompt, SCHEMA, { cache: false })
+  return textJson<Story>(prompt, SCHEMA, { cache: false, lang })
 }
 
 /** Imagen gratis con Pollinations (sin clave: lenta, 1 cada ~45 s). */

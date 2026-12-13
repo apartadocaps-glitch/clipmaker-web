@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { TEMPLATES } from '../lib/templates'
 import { makeImage, makeVoice, renderStory, writeStory, type Story } from '../lib/story'
 import { download } from '../lib/download'
-import { remember } from '../lib/memory'
+import { remember, getProfile, LANGS } from '../lib/memory'
 import { animateImage } from '../lib/hf'
 import { getHfToken } from '../lib/settings'
 
@@ -17,7 +17,7 @@ export default function Historias() {
   const [tid, setTid] = useState(TEMPLATES[0].id)
   const [idea, setIdea] = useState('')
   const [secs, setSecs] = useState(45)
-  const [lang, setLang] = useState('español latino (Colombia)')
+  const [lang, setLang] = useState(getProfile().idioma || 'español latino')
   const [novela, setNovela] = useState(false)
   const [story, setStory] = useState<Story | null>(null)
   const [chapter, setChapter] = useState(1)
@@ -82,7 +82,7 @@ export default function Historias() {
         <div className="row">
           <label>Duración<select value={secs} onChange={(e) => setSecs(+e.target.value)}>{DURS.map((d) => <option key={d.v} value={d.v}>{d.l}</option>)}</select></label>
           <label>Idioma<select value={lang} onChange={(e) => setLang(e.target.value)}>
-            <option>español latino (Colombia)</option><option>inglés (Estados Unidos)</option><option>portugués (Brasil)</option>
+            {LANGS.map((l) => <option key={l}>{l}</option>)}
           </select></label>
         </div>
         <label>Escenas animadas con IA (Hugging Face, gratis ~5 por día)
