@@ -25,10 +25,8 @@ copy .env.example .env   (y llena los datos)
 npm run dev
 ```
 
-## Fases
-1. Web base con login ✅
-2. Clips en el navegador
-3. Creador de historias (10 plantillas)
-4. Videos largos y novelas por capítulos
-5. Noticias y tendencias con avisos
-6. Planes de venta y panel de administradora
+## Qué hace
+- **Clips** (`/clips`): saca el audio en el navegador, Gemini elige los mejores momentos con subtítulos, y se exporta MP4 vertical 1080x1920.
+- **Historias** (`/historias`): 16 plantillas; Gemini escribe el guion, Gemini TTS pone la voz, Pollinations dibuja las imágenes, y el navegador arma el MP4. Cortos (vertical) o largos (horizontal) y novela por capítulos.
+- **Tendencias** (`/tendencias`): Google News por país (función en `functions/api/feed.ts`) y lo más buscado (Google Trends, o Wikipedia en español si falla). Ideas con Gemini y avisos del navegador.
+- **Clientes** (`/admin`): solo la administradora. Activa usuarios, plan y fecha de vencimiento. Tabla en `supabase/schema.sql` (ya ejecutada).
