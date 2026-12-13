@@ -1,26 +1,41 @@
 import { useState } from 'react'
-import { getGeminiKey, getPollinationsKey, setGeminiKey, setPollinationsKey } from '../lib/settings'
+import * as S from '../lib/settings'
+import { getProfile, setProfile, type PageProfile } from '../lib/memory'
+
+const KEYS = [
+  { id: 'gemini', label: 'Gemini (obligatoria)', get: S.getGeminiKey, set: S.setGeminiKey, url: 'https://aistudio.google.com/apikey', help: 'Analiza videos, escribe guiones y pone la voz.' },
+  { id: 'groq', label: 'Groq (respaldo, opcional)', get: S.getGroqKey, set: S.setGroqKey, url: 'https://console.groq.com/keys', help: 'Si Gemini llega al límite, transcribe y escribe con Groq.' },
+  { id: 'hf', label: 'Hugging Face (animar escenas, opcional)', get: S.getHfToken, set: S.setHfToken, url: 'https://huggingface.co/settings/tokens', help: 'Convierte imágenes en video real. Crea un token tipo "Read".' },
+  { id: 'poll', label: 'Pollinations (imágenes más rápidas, opcional)', get: S.getPollinationsKey, set: S.setPollinationsKey, url: 'https://enter.pollinations.ai', help: 'Sin clave también funciona, solo que más lento.' },
+]
 
 export default function Ajustes() {
-  const [key, setKey] = useState(getGeminiKey())
-  const [pk, setPk] = useState(getPollinationsKey())
+  const [vals, setVals] = useState<Record<string, string>>(Object.fromEntries(KEYS.map((k) => [k.id, k.get()])))
+  const [perfil, setPerfil] = useState<PageProfile>(getProfile())
   const [saved, setSaved] = useState(false)
+  const save = () => { KEYS.forEach((k) => k.set(vals[k.id] ?? '')); setProfile(perfil); setSaved(true) }
+  const field = (k: keyof PageProfile, label: string, ph: string) => (
+    <label>{label}<input value={perfil[k]} placeholder={ph} onChange={(e) => { setPerfil({ ...perfil, [k]: e.target.value }); setSaved(false) }} /></label>
+  )
   return (
     <div className="card narrow">
-      <h2>Tu clave de IA (gratis)</h2>
-      <ol>
-        <li>Entra a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a> con tu cuenta de Google.</li>
-        <li>Dale a <b>Create API key</b> y cópiala.</li>
-        <li>Pégala aquí y guarda.</li>
-      </ol>
-      <p className="muted">Tus claves se guardan solo en este navegador. Nadie más las ve.</p>
-      <input type="password" placeholder="Clave de Gemini (obligatoria)" value={key} onChange={(e) => { setKey(e.target.value); setSaved(false) }} />
-      <details><summary className="muted">Opcional: imágenes más rápidas</summary>
-        <p className="muted">Sin clave, las imágenes gratis tardan ~45 s cada una. Si tienes una clave de <a href="https://enter.pollinations.ai" target="_blank" rel="noreferrer">Pollinations</a>, pégala aquí.</p>
-        <input type="password" placeholder="Clave de Pollinations (opcional)" value={pk} onChange={(e) => { setPk(e.target.value); setSaved(false) }} />
-      </details>
-      <button className="btn" onClick={() => { setGeminiKey(key); setPollinationsKey(pk); setSaved(true) }}>Guardar</button>
-      {saved && <p className="notice">Guardada ✅</p>}
+      <h2>🧠 Memoria de tu página</h2>
+      <p className="muted">La IA usa esto en todo lo que crea, así no tienes que repetirlo.</p>
+      {field('nombre', 'Nombre de tu página', 'Ej: Historias que enseñan')}
+      {field('tema', 'De qué trata', 'Ej: novelas de animales, motivación, chismes')}
+      {field('publico', 'Para quién', 'Ej: mamás de 25 a 45 años')}
+      {field('tono', 'Tono', 'Ej: emotivo, gracioso, dramático')}
+      {field('pais', 'País de tu público', 'Colombia')}
+      <h2>🔑 Tus claves gratis</h2>
+      <p className="muted">Se guardan solo en este navegador. Mientras más pongas, menos se detiene la app por límites.</p>
+      {KEYS.map((k) => (
+        <label key={k.id}>{k.label} · <a href={k.url} target="_blank" rel="noreferrer">sacar clave</a>
+          <input type="password" value={vals[k.id]} onChange={(e) => { setVals({ ...vals, [k.id]: e.target.value }); setSaved(false) }} />
+          <small>{k.help}</small>
+        </label>
+      ))}
+      <button className="btn" onClick={save}>Guardar</button>
+      {saved && <p className="notice">Guardado ✅</p>}
     </div>
   )
 }

@@ -1,5 +1,7 @@
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output } from 'mediabunny'
-import { geminiJson, GEMINI_MODEL } from './gemini'
+import { GEMINI_MODEL } from './gemini'
+import { textJson } from './ai'
+import { cached, hash } from './cache'
 import { getGeminiKey, getPollinationsKey } from './settings'
 import type { Template } from './templates'
 
@@ -36,11 +38,16 @@ Reglas:
 - Mantén los mismos personajes y su aspecto en todas las escenas.
 - image_prompt: en INGLÉS, describe la imagen de la escena (personajes con su aspecto fijo, acción, lugar), sin texto en la imagen, y añade el estilo: ${t.style}.
 - title: título viral; description: 2 frases para la publicación; hashtags: 5 a 8 sin el símbolo #.`
-  return geminiJson<Story>([{ text: prompt }], SCHEMA)
+  return textJson<Story>(prompt, SCHEMA, { cache: false })
 }
 
 /** Imagen gratis con Pollinations (sin clave: lenta, 1 cada ~45 s). */
-export async function makeImage(prompt: string, seed: number, w: number, h: number): Promise<ImageBitmap> {
+export async function makeImage(prompt: string, seed: number, w: number, h: number): Promise<{ bmp: ImageBitmap; blob: Blob | null }> {
+  const blob = await cached<Blob | null>(`img:${await hash(prompt, seed, w, h)}`, () => fetchImage(prompt, seed, w, h))
+  return { bmp: blob ? await createImageBitmap(blob) : await fallbackImage(w, h, seed), blob }
+}
+
+async function fetchImage(prompt: string, seed: number, w: number, h: number): Promise<Blob | null> {
   const key = getPollinationsKey()
   const q = `${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true&model=flux`
   // Con clave: API nueva. Sin clave: servidor público gratis.
@@ -48,11 +55,11 @@ export async function makeImage(prompt: string, seed: number, w: number, h: numb
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const res = await fetch(url, key ? { headers: { Authorization: `Bearer ${key}` } } : undefined)
-      if (res.ok) return await createImageBitmap(await res.blob())
+      if (res.ok && res.headers.get('content-type')?.startsWith('image')) return await res.blob()
     } catch { /* reintenta */ }
     await new Promise((r) => setTimeout(r, 8_000 * (attempt + 1)))
   }
-  return fallbackImage(w, h, seed)
+  return null
 }
 
 async function fallbackImage(w: number, h: number, seed: number) {
@@ -97,6 +104,7 @@ export async function makeVoice(text: string, voice: string): Promise<AudioBuffe
 export async function renderStory(
   story: Story,
   images: ImageBitmap[],
+  anims: (ImageBitmap[] | null)[],
   voice: AudioBuffer | null,
   vertical: boolean,
   onProgress: (p: number) => void,
@@ -129,9 +137,14 @@ export async function renderStory(
     const t = f / FPS
     while (si < durs.length - 1 && t >= sceneStart + durs[si]) sceneStart += durs[si++]
     const local = (t - sceneStart) / durs[si]
-    const img = images[si]
-    // Efecto Ken Burns: zoom lento alternando dirección.
-    const zoom = 1.05 + 0.12 * (si % 2 ? 1 - local : local)
+    // Escena animada con IA (va y vuelve para llenar el tiempo) o imagen con efecto Ken Burns.
+    const anim = anims[si]
+    let img = images[si]
+    if (anim) {
+      const k = Math.floor((t - sceneStart) * 16) % (anim.length * 2 - 1)
+      img = anim[k < anim.length ? k : anim.length * 2 - 2 - k]
+    }
+    const zoom = anim ? 1 : 1.05 + 0.12 * (si % 2 ? 1 - local : local)
     const scale = Math.max(W / img.width, H / img.height) * zoom
     const dw = img.width * scale
     const dh = img.height * scale

@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { TEMPLATES } from '../lib/templates'
 import { makeImage, makeVoice, renderStory, writeStory, type Story } from '../lib/story'
 import { download } from '../lib/download'
+import { remember } from '../lib/memory'
+import { animateImage } from '../lib/hf'
+import { getHfToken } from '../lib/settings'
 
 const DURS = [
   { v: 45, l: 'Corto 45 s (Reels/Shorts)' },
@@ -21,6 +24,7 @@ export default function Historias() {
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [animar, setAnimar] = useState(2)
   const t = TEMPLATES.find((x) => x.id === tid)!
   const vertical = secs <= 90
 
@@ -36,11 +40,25 @@ export default function Historias() {
       const voice = await makeVoice(s.scenes.map((x) => x.narration).join(' '), t.voice)
       const seed = Math.floor(Math.random() * 1e6)
       const imgs: ImageBitmap[] = []
+      const blobs: (Blob | null)[] = []
       for (let i = 0; i < s.scenes.length; i++) {
         setStatus(`Dibujando imagen ${i + 1} de ${s.scenes.length} (las imágenes gratis pueden tardar hasta 1 minuto cada una)…`)
-        imgs.push(await makeImage(s.scenes[i].image_prompt, seed + i, vertical ? 768 : 1344, vertical ? 1344 : 768))
+        const r = await makeImage(s.scenes[i].image_prompt, seed + i, vertical ? 768 : 1344, vertical ? 1344 : 768)
+        imgs.push(r.bmp); blobs.push(r.blob)
       }
-      const blob = await renderStory(s, imgs, voice, vertical, (p) => setStatus(`Armando el video… ${Math.round(p * 100)}%`))
+      // Animar con IA las escenas clave: el inicio (gancho) y el final (giro).
+      const anims: (ImageBitmap[] | null)[] = s.scenes.map(() => null)
+      if (getHfToken() && animar > 0) {
+        const keys = [0, s.scenes.length - 1, 1, s.scenes.length - 2].filter((v, i, a) => v >= 0 && a.indexOf(v) === i).slice(0, animar)
+        for (const [n, i] of keys.entries()) {
+          if (!blobs[i]) continue
+          setStatus(`Animando la escena ${i + 1} con IA (${n + 1} de ${keys.length}, ~1 minuto)…`)
+          anims[i] = await animateImage(blobs[i]!, s.scenes[i].image_prompt)
+          if (!anims[i]) break // se acabó la cuota gratis de hoy
+        }
+      }
+      const blob = await renderStory(s, imgs, anims, voice, vertical, (p) => setStatus(`Armando el video… ${Math.round(p * 100)}%`))
+      remember(s.title)
       download(blob, novela ? `${s.title} - Capítulo ${n}` : s.title)
       setStatus(voice ? '¡Listo! Tu video se descargó.' : '¡Listo! Se descargó, pero sin voz: el límite gratis de voz se acabó por hoy. Puedes ponerle tu propia voz al subirlo.')
     } catch (e) {
@@ -67,6 +85,12 @@ export default function Historias() {
             <option>español latino (Colombia)</option><option>inglés (Estados Unidos)</option><option>portugués (Brasil)</option>
           </select></label>
         </div>
+        <label>Escenas animadas con IA (Hugging Face, gratis ~5 por día)
+          <select value={animar} onChange={(e) => setAnimar(+e.target.value)} disabled={!getHfToken()}>
+            {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n === 0 ? 'Ninguna (solo movimiento de cámara)' : `${n} escena${n > 1 ? 's' : ''}`}</option>)}
+          </select>
+          {!getHfToken() && <small>Pon tu token gratis de Hugging Face en Ajustes para activarlo.</small>}
+        </label>
         <label className="check"><input type="checkbox" checked={novela} onChange={(e) => setNovela(e.target.checked)} /> Hacerlo novela por capítulos (termina en suspenso)</label>
         <button className="btn" disabled={busy} onClick={() => crear(false)}>{busy ? 'Creando…' : 'Crear video'}</button>
         {novela && story && !busy && <button className="btn ghost" onClick={() => crear(true)}>Crear capítulo {chapter + 1}</button>}

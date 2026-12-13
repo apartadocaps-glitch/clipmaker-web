@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { extractAudio, findClips, fmt, MAX_MINUTES, renderClip, videoDuration, type Clip } from '../lib/clips'
 import { download } from '../lib/download'
+import { remember } from '../lib/memory'
 
 export default function Clips() {
   const [file, setFile] = useState<File | null>(null)
@@ -19,11 +20,9 @@ export default function Clips() {
     try {
       const dur = await videoDuration(file)
       if (dur > MAX_MINUTES * 60) throw new Error(`El video dura más de ${MAX_MINUTES} minutos. Córtalo en partes.`)
-      setStatus('Sacando el audio… 0%')
-      const audio = await extractAudio(file, (p) => setStatus(`Sacando el audio… ${Math.round(p * 100)}%`))
-      setStatus('La IA está escuchando y buscando los mejores momentos (puede tardar 1 a 3 minutos)…')
       const [minSec, maxSec] = len.split('-').map(Number)
-      setClips(await findClips(audio, { count, minSec, maxSec, topic }))
+      const audio = () => extractAudio(file, (p) => setStatus(`Sacando el audio… ${Math.round(p * 100)}%`))
+      setClips(await findClips(file, audio, { count, minSec, maxSec, topic }, setStatus))
       setStatus('')
     } catch (e) {
       setError((e as Error).message); setStatus('')
@@ -36,6 +35,7 @@ export default function Clips() {
     try {
       const blob = await renderClip(file, clips[i], (p) => setRendering((r) => ({ ...r, [i]: p })))
       download(blob, clips[i].title)
+      remember(clips[i].title)
     } catch (e) { setError((e as Error).message) }
     setRendering((r) => { const n = { ...r }; delete n[i]; return n })
   }
@@ -43,7 +43,7 @@ export default function Clips() {
   return (
     <>
       <h1>✂️ Clips virales</h1>
-      <p className="muted">Sube un video largo (entrevista, podcast, en vivo). La IA encuentra los mejores momentos y los convierte en videos verticales con subtítulos. Todo se procesa en tu computador.</p>
+      <p className="muted">Sube un video largo (entrevista, podcast, en vivo). La IA encuentra los mejores momentos y los convierte en videos verticales con subtítulos. La cámara sigue la cara de quien habla, los subtítulos se resaltan palabra por palabra y te damos el texto para publicar. Todo se procesa en tu computador, y si vuelves a analizar el mismo video sale al instante.</p>
       <div className="card form">
         <label>Tu video (MP4 o MOV)<input type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         <div className="row">
@@ -61,8 +61,13 @@ export default function Clips() {
             <b>{c.title}</b>
             <p className="muted">{fmt(c.start)} – {fmt(c.end)} · Viralidad {Math.round(c.score)}/100</p>
             <p>{c.reason}</p>
+            <p className="muted">“{c.hook}”</p>
+            <details><summary>Texto para publicar</summary>
+              <p>{c.description}</p><p className="muted">{(c.hashtags ?? []).map((h) => `#${h.replace(/^#/, '')}`).join(' ')}</p>
+              <button className="link" onClick={() => navigator.clipboard.writeText(`${c.title}\n\n${c.description}\n\n${(c.hashtags ?? []).map((h) => `#${h.replace(/^#/, '')}`).join(' ')}`)}>📋 Copiar</button>
+            </details>
             <button className="btn small" disabled={i in rendering} onClick={() => exportar(i)}>
-              {i in rendering ? `Creando… ${Math.round(rendering[i] * 100)}%` : 'Descargar clip vertical'}
+              {i in rendering ? (rendering[i] === 0 ? 'Buscando la cara…' : `Creando… ${Math.round(rendering[i] * 100)}%`) : 'Descargar reel vertical'}
             </button>
           </div>
         ))}

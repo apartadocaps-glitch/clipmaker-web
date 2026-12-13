@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { geminiJson } from '../lib/gemini'
+import { textJson } from '../lib/ai'
 
 type Item = { title: string; link: string; extra: string }
 type Idea = { tema: string; titulo: string; gancho: string; formato: string; plantilla: string }
@@ -59,11 +59,11 @@ export default function Tendencias() {
     setBusy(true); setError('')
     try {
       const temas = [...trends.slice(0, 10), ...news.slice(0, 10)].map((x) => `- ${x.title}`).join('\n')
-      const r = await geminiJson<{ ideas: Idea[] }>([{ text: `Eres estratega de contenido para páginas de Facebook y YouTube que monetizan en ${PAISES[pais as keyof typeof PAISES]}.
+      const r = await textJson<{ ideas: Idea[] }>(`Eres estratega de contenido para páginas de Facebook y YouTube que monetizan en ${PAISES[pais as keyof typeof PAISES]}.
 Con estas tendencias y noticias de hoy:
 ${temas}
 Propón 8 ideas de video para publicar HOY y mantener la constancia. Evita contenido engañoso, de odio o que viole las normas de monetización.
-Para cada una: tema, titulo viral, gancho (primera frase), formato (clip, historia IA, explicativo, reacción, etc.) y plantilla sugerida (una de: novela de animales, novela de frutas, drama familiar, moraleja, infantil, explicativo, stickman, brain rot, familia).` }],
+Para cada una: tema, titulo viral, gancho (primera frase), formato (clip, historia IA, explicativo, reacción, etc.) y plantilla sugerida (una de: novela de animales, novela de frutas, drama familiar, moraleja, infantil, explicativo, stickman, brain rot, familia).`,
         { type: 'object', properties: { ideas: { type: 'array', items: { type: 'object', properties: { tema: { type: 'string' }, titulo: { type: 'string' }, gancho: { type: 'string' }, formato: { type: 'string' }, plantilla: { type: 'string' } }, required: ['tema', 'titulo', 'gancho', 'formato', 'plantilla'] } } }, required: ['ideas'] })
       setIdeas(r.ideas)
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }

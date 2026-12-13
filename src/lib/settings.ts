@@ -1,11 +1,13 @@
 // Las claves de cada usuario se guardan solo en su navegador (nunca en nuestro servidor).
-const GEMINI_KEY = 'clipmaker.geminiKey'
-const POLL_KEY = 'clipmaker.pollinationsKey'
+const k = (n: string) => `clipmaker.${n}`
+const get = (n: string) => localStorage.getItem(k(n)) ?? ''
+const set = (n: string, v: string) => (v.trim() ? localStorage.setItem(k(n), v.trim()) : localStorage.removeItem(k(n)))
 
-const get = (k: string) => localStorage.getItem(k) ?? ''
-const set = (k: string, v: string) => (v.trim() ? localStorage.setItem(k, v.trim()) : localStorage.removeItem(k))
-
-export const getGeminiKey = () => get(GEMINI_KEY)
-export const setGeminiKey = (v: string) => set(GEMINI_KEY, v)
-export const getPollinationsKey = () => get(POLL_KEY)
-export const setPollinationsKey = (v: string) => set(POLL_KEY, v)
+export const getGeminiKey = () => get('geminiKey')
+export const setGeminiKey = (v: string) => set('geminiKey', v)
+export const getPollinationsKey = () => get('pollinationsKey')
+export const setPollinationsKey = (v: string) => set('pollinationsKey', v)
+export const getGroqKey = () => get('groqKey')
+export const setGroqKey = (v: string) => set('groqKey', v)
+export const getHfToken = () => get('hfToken')
+export const setHfToken = (v: string) => set('hfToken', v)
