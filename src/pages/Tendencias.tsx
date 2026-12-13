@@ -16,6 +16,17 @@ async function load(pais: string, tipo: string): Promise<Item[]> {
   }))
 }
 
+/** Plan B gratis: lo más leído hoy en Wikipedia en español. */
+async function wikiTop(): Promise<Item[]> {
+  const d = new Date(Date.now() - 86_400_000)
+  const ymd = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}`
+  const j = await (await fetch(`https://api.wikimedia.org/feed/v1/wikipedia/es/featured/${ymd}`)).json()
+  return (j.mostread?.articles ?? [])
+    .filter((a: { title: string }) => !/^(Especial|Wikipedia|Anexo):/.test(a.title))
+    .slice(0, 20)
+    .map((a: { normalizedtitle: string; views: number; content_urls?: { desktop?: { page?: string } } }) => ({ title: a.normalizedtitle, link: a.content_urls?.desktop?.page ?? '', extra: `${a.views.toLocaleString('es-CO')} lecturas` }))
+}
+
 export default function Tendencias() {
   const [pais, setPais] = useState('CO')
   const [trends, setTrends] = useState<Item[]>([])
@@ -28,7 +39,8 @@ export default function Tendencias() {
   useEffect(() => {
     let alive = true
     const refresh = async () => {
-      const [t, n] = await Promise.all([load(pais, 'tendencias').catch(() => []), load(pais, 'noticias').catch(() => [])])
+      let [t, n] = await Promise.all([load(pais, 'tendencias').catch(() => []), load(pais, 'noticias').catch(() => [])])
+      if (!t.length) t = await wikiTop().catch(() => [])
       if (!alive) return
       setTrends(t); setNews(n)
       // Aviso de tendencias nuevas.

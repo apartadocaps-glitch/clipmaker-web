@@ -18,7 +18,10 @@ export const onRequestGet = async ({ request }: { request: Request }) => {
     tipo === 'tendencias'
       ? `https://trends.google.com/trending/rss?geo=${pais}`
       : `https://news.google.com/rss?hl=${p.hl}&gl=${p.gl}&ceid=${p.ceid}`
-  const res = await fetch(src, { cf: { cacheTtl: 1800, cacheEverything: true } } as RequestInit)
+  const res = await fetch(src, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36', Accept: 'application/rss+xml,application/xml' },
+    cf: { cacheTtl: 1800, cacheEverything: true },
+  } as RequestInit)
   return new Response(await res.text(), {
     status: res.ok ? 200 : 502,
     headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=1800', 'Access-Control-Allow-Origin': '*' },
