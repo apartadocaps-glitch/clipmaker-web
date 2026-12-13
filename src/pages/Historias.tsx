@@ -37,7 +37,7 @@ export default function Historias() {
       const seed = Math.floor(Math.random() * 1e6)
       const imgs: ImageBitmap[] = []
       for (let i = 0; i < s.scenes.length; i++) {
-        setStatus(`Dibujando imagen ${i + 1} de ${s.scenes.length} (las imágenes gratis tardan ~45 s cada una)…`)
+        setStatus(`Dibujando imagen ${i + 1} de ${s.scenes.length} (las imágenes gratis pueden tardar hasta 1 minuto cada una)…`)
         imgs.push(await makeImage(s.scenes[i].image_prompt, seed + i, vertical ? 768 : 1344, vertical ? 1344 : 768))
       }
       const blob = await renderStory(s, imgs, voice, vertical, (p) => setStatus(`Armando el video… ${Math.round(p * 100)}%`))

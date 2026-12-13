@@ -42,13 +42,15 @@ Reglas:
 /** Imagen gratis con Pollinations (sin clave: lenta, 1 cada ~45 s). */
 export async function makeImage(prompt: string, seed: number, w: number, h: number): Promise<ImageBitmap> {
   const key = getPollinationsKey()
-  const url = `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true`
-  for (let attempt = 0; attempt < 4; attempt++) {
+  const q = `${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true&model=flux`
+  // Con clave: API nueva. Sin clave: servidor público gratis.
+  const url = key ? `https://gen.pollinations.ai/image/${q}` : `https://image.pollinations.ai/prompt/${q}`
+  for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const res = await fetch(url, key ? { headers: { Authorization: `Bearer ${key}` } } : undefined)
       if (res.ok) return await createImageBitmap(await res.blob())
     } catch { /* reintenta */ }
-    await new Promise((r) => setTimeout(r, 15_000 * (attempt + 1)))
+    await new Promise((r) => setTimeout(r, 8_000 * (attempt + 1)))
   }
   return fallbackImage(w, h, seed)
 }
@@ -136,6 +138,15 @@ export async function renderStory(
     ctx.fillStyle = '#000'
     ctx.fillRect(0, 0, W, H)
     ctx.drawImage(img, (W - dw) / 2 + (si % 3 - 1) * 20 * local, (H - dh) / 2, dw, dh)
+    // Transición suave a la siguiente escena (último 0,5 s).
+    const left = sceneStart + durs[si] - t
+    if (si < images.length - 1 && left < 0.5) {
+      const nx = images[si + 1]
+      const ns = Math.max(W / nx.width, H / nx.height) * 1.05
+      ctx.globalAlpha = 1 - left / 0.5
+      ctx.drawImage(nx, (W - nx.width * ns) / 2, (H - nx.height * ns) / 2, nx.width * ns, nx.height * ns)
+      ctx.globalAlpha = 1
+    }
     // Subtítulo: trozos de 4 palabras repartidos en la escena.
     const words = story.scenes[si].narration.split(/\s+/)
     const chunks: string[] = []
