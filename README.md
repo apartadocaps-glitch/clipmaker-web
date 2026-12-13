@@ -15,9 +15,7 @@ Web para crear clips, historias con IA y ver tendencias, pensada para quienes mo
    - Framework preset: **Vite** (o React (Vite))
    - Build command: `npm run build`
    - Build output directory: `dist`
-5. En *Environment variables* agrega:
-   - `VITE_SUPABASE_URL` = la Project URL
-   - `VITE_SUPABASE_ANON_KEY` = la clave anon public
+5. No hace falta poner variables: la dirección y la clave pública de Supabase ya están en `src/lib/supabase.ts`.
 6. Dale **Save and Deploy**. Cada vez que se suba código nuevo a `main`, Cloudflare publica solo.
 
 ## Para programar en tu PC
