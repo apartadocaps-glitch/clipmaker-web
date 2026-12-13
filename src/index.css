@@ -32,3 +32,14 @@ input { background:#111118; border:1px solid var(--line); color:var(--text); bor
 .center { text-align:center; }
 footer { padding:24px; }
 code { background:#111118; padding:2px 6px; border-radius:6px; }
+.row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:8px; }
+.row > * { flex:1; min-width:160px; }
+select { background:#111118; border:1px solid var(--line); color:var(--text); border-radius:10px; padding:12px; font-size:16px; width:100%; }
+button.tile { text-align:left; color:var(--text); cursor:pointer; font:inherit; }
+.tile.sel { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) inset; }
+.btn.ghost { background:transparent; border:1px solid var(--accent); color:var(--accent)!important; }
+.card.hover { color:var(--text); transition:border-color .2s; } .card.hover:hover { border-color:var(--accent); }
+.check { flex-direction:row; align-items:center; gap:10px; color:var(--text); } .check input { width:auto; margin:0; }
+table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); } td input { margin:0; }
+.topbar nav { flex-wrap:wrap; }
+details { margin:8px 0; } summary { cursor:pointer; }

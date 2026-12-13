@@ -1,15 +1,21 @@
-// Plantillas de historias (se activan en la Fase 3).
-export type Template = { id: string; name: string; emoji: string; desc: string }
+// Plantillas de historias. `style` va en inglés porque guía al generador de imágenes.
+export type Template = { id: string; name: string; emoji: string; desc: string; guide: string; style: string; voice: string }
 
 export const TEMPLATES: Template[] = [
-  { id: 'animales', name: 'Novela de animales', emoji: '🐾', desc: 'Animales con emociones humanas, drama y final con giro.' },
-  { id: 'frutas', name: 'Novela de frutas', emoji: '🍓', desc: 'Frutas y verduras con personalidad en historias de amor y traición.' },
-  { id: 'drama', name: 'Drama familiar', emoji: '🎭', desc: 'Historias de familia, celos, secretos y reconciliación.' },
-  { id: 'moraleja', name: 'Historias con moraleja', emoji: '📖', desc: 'Cuentos cortos que terminan con una enseñanza.' },
-  { id: 'infantil', name: 'Cuentos infantiles', emoji: '🧸', desc: 'Historias tiernas y seguras para niños.' },
-  { id: 'stickman', name: 'Animación stickman', emoji: '🕺', desc: 'Monigotes en situaciones graciosas o explicativas.' },
-  { id: 'explicativo', name: 'Video explicativo', emoji: '💡', desc: 'Explica un tema en 60 segundos con imágenes.' },
-  { id: 'ingles', name: 'Aprende inglés', emoji: '🇺🇸', desc: 'Frases y palabras en inglés con pronunciación.' },
-  { id: 'asmr', name: 'ASMR relajante', emoji: '🎧', desc: 'Sonidos y escenas tranquilas para relajarse.' },
-  { id: 'familia', name: 'Familia que conmueve', emoji: '❤️', desc: 'Momentos emotivos que la gente comparte.' },
+  { id: 'animales', name: 'Novela de animales', emoji: '🐾', desc: 'Animales con emociones humanas, drama y final con giro.', guide: 'telenovela con animales antropomórficos: amor, traición, celos, giro final', style: 'cute 3D animated animals, pixar-like, cinematic lighting, expressive faces', voice: 'Kore' },
+  { id: 'frutas', name: 'Novela de frutas', emoji: '🍓', desc: 'Frutas y verduras con personalidad en historias de amor y traición.', guide: 'telenovela dramática protagonizada por frutas y verduras con caras, muy exagerada y graciosa', style: '3D render of anthropomorphic fruits with faces, glossy, vibrant kitchen set', voice: 'Kore' },
+  { id: 'drama', name: 'Drama familiar', emoji: '🎭', desc: 'Familia, celos, secretos y reconciliación.', guide: 'drama familiar latino con secreto revelado y reconciliación', style: 'cinematic realistic illustration, warm dramatic lighting, latin family', voice: 'Charon' },
+  { id: 'moraleja', name: 'Historias con moraleja', emoji: '📖', desc: 'Cuentos cortos que terminan con una enseñanza.', guide: 'cuento corto con conflicto claro y una moraleja dicha al final', style: 'storybook illustration, soft watercolor, warm colors', voice: 'Charon' },
+  { id: 'infantil', name: 'Cuentos infantiles', emoji: '🧸', desc: 'Historias tiernas y seguras para niños.', guide: 'cuento infantil tierno, lenguaje simple, sin violencia, final feliz', style: 'children book illustration, bright pastel colors, cute characters', voice: 'Zephyr' },
+  { id: 'fantasia3d', name: 'Aventura 3D fantasía', emoji: '🐉', desc: 'Mundos mágicos, héroes y criaturas.', guide: 'aventura épica de fantasía con héroe, criatura mágica y misión', style: 'epic 3D fantasy art, magical glow, detailed environment', voice: 'Fenrir' },
+  { id: 'divertida', name: 'Animación divertida', emoji: '😂', desc: 'Situaciones absurdas y graciosas.', guide: 'historia cómica absurda con remate gracioso', style: 'funny cartoon style, bold outlines, exaggerated expressions', voice: 'Puck' },
+  { id: 'stickman', name: 'Animación stickman', emoji: '🕺', desc: 'Monigotes en situaciones graciosas o explicativas.', guide: 'historia con monigotes (stickman), situaciones cotidianas, humor', style: 'simple black stickman drawing on white background, minimal doodle', voice: 'Puck' },
+  { id: 'brainrot', name: 'Brain rot', emoji: '🧠', desc: 'Humor absurdo y caótico de internet.', guide: 'humor absurdo caótico de internet, personajes rarísimos, ritmo muy rápido', style: 'surreal absurd 3D meme characters, saturated colors', voice: 'Puck' },
+  { id: 'sueno', name: 'Sueño de animal', emoji: '🌙', desc: 'Un animal sueña una aventura imposible.', guide: 'un animal tierno sueña una aventura mágica y despierta', style: 'dreamy 3D animation, soft clouds, glowing night colors', voice: 'Zephyr' },
+  { id: 'diario', name: 'Cuentos del día a día', emoji: '☕', desc: 'Pequeñas historias animadas cotidianas.', guide: 'historia cotidiana con la que todos se identifican, final emotivo', style: 'cozy 2D animation, flat colors, everyday life', voice: 'Kore' },
+  { id: 'familia', name: 'Familia que conmueve', emoji: '❤️', desc: 'Momentos emotivos que la gente comparte.', guide: 'historia familiar muy emotiva que hace llorar, sacrificio y amor', style: 'heartwarming cinematic illustration, golden hour light', voice: 'Kore' },
+  { id: 'explicativo', name: 'Video explicativo', emoji: '💡', desc: 'Explica un tema con imágenes.', guide: 'explicación clara de un tema, dato curioso al inicio, pasos simples', style: 'clean infographic illustration, flat design, bright colors', voice: 'Charon' },
+  { id: 'ingles', name: 'Aprende inglés', emoji: '🇺🇸', desc: 'Frases en inglés con traducción.', guide: 'lección corta: cada escena una frase en inglés útil, cómo se pronuncia y qué significa en español', style: 'friendly classroom cartoon, bright colors', voice: 'Zephyr' },
+  { id: 'influencer', name: 'Vlog de influencer', emoji: '📱', desc: 'Un personaje cuenta su día como influencer.', guide: 'personaje carismático cuenta en primera persona un día loco', style: 'vlog style 3D character, smartphone selfie angle, trendy', voice: 'Puck' },
+  { id: 'asmr', name: 'ASMR relajante', emoji: '🎧', desc: 'Narración suave y escenas tranquilas.', guide: 'narración muy calmada y descriptiva, escenas relajantes', style: 'calm aesthetic close-up, soft light, satisfying textures', voice: 'Zephyr' },
 ]
